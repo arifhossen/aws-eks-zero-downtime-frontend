@@ -8,7 +8,7 @@ on:
     branches: [eks_demo]
 
 permissions:
-  id-token: write # required for AWS OIDC
+  id-token: write # required for AWS OIDC pass-through
   contents: read
 
 jobs:
