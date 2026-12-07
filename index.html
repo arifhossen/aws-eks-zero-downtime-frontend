@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CloudStack Dhaka — Tech Blog</title>
-<style>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudStack Dhaka — Tech Blog</title>
+    <style>
   :root{
     --accent:#3b82f6; --accent2:#60a5fa;
     --bg:#0a0f1c; --panel:#111827; --border:rgba(255,255,255,.08);
@@ -90,82 +90,103 @@
 
   @media (max-width:760px){.links{display:none}.stats{grid-template-columns:repeat(2,1fr)}}
 </style>
-</head>
-<body>
+  </head>
+  <body>
 
-<div class="banner">✨ New in v2: dark-green theme, Kubernetes 1.31 guide and a faster homepage. Deployed with zero downtime.</div>
+    <div class="banner">✨ New in v2: dark-green theme, Kubernetes 1.31 guide and
+      a faster homepage. Deployed with zero downtime.</div>
 
-<nav>
-  <div class="container">
-    <a class="logo" href="#"><span>&gt;_</span> CloudStack Dhaka</a>
-    <div class="links"><a href="#topics">Topics</a><a href="#posts">Articles</a><a href="#community">Community</a><a href="#subscribe">Newsletter</a></div>
-  </div>
-</nav>
+    <nav>
+      <div class="container">
+        <a class="logo" href="#"><span>&gt;_</span> CloudStack Dhaka, Today</a>
+        <div class="links"><a href="#topics">Topics</a><a
+            href="#posts">Articles</a><a href="#community">Community</a><a
+            href="#subscribe">Newsletter</a></div>
+      </div>
+    </nav>
 
-<header class="hero">
-  <div class="container">
-    <div class="eyebrow"><i></i><span id="heroTag">Running on Amazon EKS · v1</span></div>
-    <h1>Build, ship and scale <em>cloud-native</em> apps without the 3 a.m. pager.</h1>
-    <p class="lead">Practical guides on Kubernetes, AWS, CI/CD and observability, written by engineers who run production workloads every day.</p>
-    <div class="btns"><a class="btn primary" href="#posts">Read the latest</a><a class="btn" href="#topics">Browse topics</a></div>
-  </div>
-</header>
+    <header class="hero">
+      <div class="container">
+        <div class="eyebrow"><i></i><span id="heroTag">Running on Amazon EKS ·
+            v1</span></div>
+        <h1>Build, ship and scale <em>cloud-native</em> apps without the 3 a.m.
+          pager.</h1>
+        <p class="lead">Practical guides on Kubernetes, AWS, CI/CD and
+          observability, written by engineers who run production workloads every
+          day.</p>
+        <div class="btns"><a class="btn primary" href="#posts">Read the
+            latest</a><a class="btn" href="#topics">Browse topics</a></div>
+      </div>
+    </header>
 
-<section id="topics">
-  <div class="container">
-    <div class="sec-title"><h2>Topics</h2></div>
-    <div class="grid">
-      <div class="card"><div class="icon">☸️</div><h3>Kubernetes</h3><p>Deployments, probes, autoscaling and day-2 operations on EKS.</p></div>
-      <div class="card"><div class="icon">☁️</div><h3>AWS Cloud</h3><p>VPC design, IAM, load balancers and cost-aware architecture.</p></div>
-      <div class="card"><div class="icon">🔁</div><h3>CI/CD</h3><p>GitOps, pipelines and safe rollouts from commit to production.</p></div>
-      <div class="card"><div class="icon">📈</div><h3>Observability</h3><p>Metrics, logs and traces that tell you what broke and why.</p></div>
+    <section id="topics">
+      <div class="container">
+        <div class="sec-title"><h2>Topics</h2></div>
+        <div class="grid">
+          <div class="card"><div
+              class="icon">☸️</div><h3>Kubernetes</h3><p>Deployments, probes,
+              autoscaling and day-2 operations on EKS.</p></div>
+          <div class="card"><div class="icon">☁️</div><h3>AWS Cloud</h3><p>VPC
+              design, IAM, load balancers and cost-aware architecture.</p></div>
+          <div class="card"><div class="icon">🔁</div><h3>CI/CD</h3><p>GitOps,
+              pipelines and safe rollouts from commit to production.</p></div>
+          <div class="card"><div
+              class="icon">📈</div><h3>Observability</h3><p>Metrics, logs and
+              traces that tell you what broke and why.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="posts">
+      <div class="container">
+        <div class="sec-title"><h2>Latest articles</h2><a href="#">View all
+            →</a></div>
+        <div class="grid" id="postGrid"></div>
+      </div>
+    </section>
+
+    <section id="community">
+      <div class="container">
+        <div class="stats">
+          <div><b>120+</b><span>Articles</span></div>
+          <div><b>8k</b><span>Monthly readers</span></div>
+          <div><b>99.99%</b><span>Uptime target</span></div>
+          <div><b>0</b><span>Downtime deploys</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="subscribe">
+      <div class="container">
+        <div class="cta">
+          <div><h2>Get one practical DevOps tip every week</h2><p
+              style="color:var(--muted);margin-top:6px">No spam. Unsubscribe
+              anytime.</p></div>
+          <form
+            onsubmit="event.preventDefault();this.querySelector('button').textContent='Subscribed ✓'">
+            <input type="email" placeholder="you@company.com" required><button
+              class="btn primary" type="submit">Subscribe</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="container">
+        <span>© 2026 CloudStack Dhaka · Demo site for AWS Community Day</span>
+        <span>Served by <code id="footPod">—</code> · <code
+            id="footVer">—</code></span>
+      </div>
+    </footer>
+
+    <div class="badge" id="badge"
+      title="Live: refreshed every second from /api/info">
+      <div><span class="live"></span><span class="v" id="bVer">—</span></div>
+      <div class="row">pod <b id="bPod">connecting…</b></div>
+      <div class="row">node <b id="bNode">—</b></div>
     </div>
-  </div>
-</section>
 
-<section id="posts">
-  <div class="container">
-    <div class="sec-title"><h2>Latest articles</h2><a href="#">View all →</a></div>
-    <div class="grid" id="postGrid"></div>
-  </div>
-</section>
-
-<section id="community">
-  <div class="container">
-    <div class="stats">
-      <div><b>120+</b><span>Articles</span></div>
-      <div><b>8k</b><span>Monthly readers</span></div>
-      <div><b>99.99%</b><span>Uptime target</span></div>
-      <div><b>0</b><span>Downtime deploys</span></div>
-    </div>
-  </div>
-</section>
-
-<section id="subscribe">
-  <div class="container">
-    <div class="cta">
-      <div><h2>Get one practical DevOps tip every week</h2><p style="color:var(--muted);margin-top:6px">No spam. Unsubscribe anytime.</p></div>
-      <form onsubmit="event.preventDefault();this.querySelector('button').textContent='Subscribed ✓'">
-        <input type="email" placeholder="you@company.com" required><button class="btn primary" type="submit">Subscribe</button>
-      </form>
-    </div>
-  </div>
-</section>
-
-<footer>
-  <div class="container">
-    <span>© 2026 CloudStack Dhaka · Demo site for AWS Community Day</span>
-    <span>Served by <code id="footPod">—</code> · <code id="footVer">—</code></span>
-  </div>
-</footer>
-
-<div class="badge" id="badge" title="Live: refreshed every second from /api/info">
-  <div><span class="live"></span><span class="v" id="bVer">—</span></div>
-  <div class="row">pod <b id="bPod">connecting…</b></div>
-  <div class="row">node <b id="bNode">—</b></div>
-</div>
-
-<script>
+    <script>
 (() => {
   /* Content for each version. Add v3 here if you want a third rollout. */
   const POSTS = {
@@ -229,5 +250,5 @@
   poll(); setInterval(poll, 1000);
 })();
 </script>
-</body>
+  </body>
 </html>
