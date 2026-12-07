@@ -1,0 +1,82 @@
+name: build-and-publish
+
+# GitOps CI for the EKS zero-downtime demo frontend (static HTML served by nginx).
+# Build image -> push to ECR (tag = commit SHA) -> bump the image tag on the GitOps
+# manifest repo. ArgoCD deploys.
+#
+# Configure these as GitHub repository variables (Settings -> Secrets and variables ->
+# Actions -> Variables) — fallbacks are shown after the `||`:
+#   AWS_ACCOUNT_ID  AWS account id (no fallback — must be set)
+#   AWS_REGION      e.g. us-east-1
+#   ECR_REPO        ECR repository name
+#   OIDC_ROLE       IAM role name assumed via GitHub OIDC
+#   GITOPS_REPO     owner/name of the manifest repo
+#   GITOPS_PATH     path to the kustomize overlay inside that repo
+# And this repository secret:
+#   MANIFEST_REPO_WRITER_TOKEN  PAT with write access to the GitOps repo
+on:
+  push:
+    branches: [eks_demo]
+
+permissions:
+  id-token: write # required for AWS OIDC
+  contents: read
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      ECR_REPO: ${{ vars.ECR_REPO || 'zdt-demo-frontend' }}
+      OIDC_ROLE: ${{ vars.OIDC_ROLE || 'zdt-demo-gha-ecr' }}
+      GITOPS_REPO: ${{ vars.GITOPS_REPO }}
+      GITOPS_PATH: ${{ vars.GITOPS_PATH || 'apps/zdt-demo/overlays/demo' }}
+      GITOPS_BRANCH: eks_demo
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify required configuration
+        run: |
+          : "${AWS_ACCOUNT_ID:?Set the repo variable AWS_ACCOUNT_ID}"
+          : "${GITOPS_REPO:?Set the repo variable GITOPS_REPO (owner/name)}"
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/${{ env.OIDC_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Login to Amazon ECR Public (raise base-image pull limits)
+        run: aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws
+
+      - name: Build & push image (tag = commit SHA)
+        run: |
+          REG=${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
+          IMAGE=$REG/${ECR_REPO}:${GITHUB_SHA}
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+
+      - name: Install kustomize
+        run: |
+          curl -sfLo kustomize.tgz \
+            https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.4.3/kustomize_v5.4.3_linux_amd64.tar.gz
+          tar -xzf kustomize.tgz && sudo mv kustomize /usr/local/bin/
+
+      - name: Bump image tag in the GitOps manifest repo
+        env:
+          GH_TOKEN: ${{ secrets.AWSCD_GITOPS_MANIFEST_WRITER_TOKEN }}
+        run: |
+          git clone https://x-access-token:${GH_TOKEN}@github.com/${GITOPS_REPO}.git gitops
+          cd gitops
+          git checkout ${GITOPS_BRANCH}
+          cd ${GITOPS_PATH}
+          kustomize edit set image app="${IMAGE}"
+          git config user.name  "arifhossen"
+          git config user.email "arif.hossen@graaho.com"
+          git commit -am "zdt-demo -> ${GITHUB_SHA}" || echo "no changes"
+          git push
