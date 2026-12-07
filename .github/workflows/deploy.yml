@@ -71,8 +71,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.AWSCD_GITOPS_MANIFEST_WRITER_TOKEN }}
         run: |
-          git clone https://x-access-token:${GH_TOKEN}@github.com/Graaho-Technologies/koronik-eks-gitops.git
-          cd koronik-eks-gitops
+          git clone https://x-access-token:${GH_TOKEN}@github.com/arifhossen/aws-eks-zero-downtime-gitops.git
+          cd aws-eks-zero-downtime-gitops
           git checkout ${{ steps.env.outputs.mbranch }}
           cd apps/frontend/overlays/${{ steps.env.outputs.overlay }}
           kustomize edit set image app="${IMAGE}"
