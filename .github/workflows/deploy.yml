@@ -1,19 +1,8 @@
 name: build-and-publish
 
-# GitOps CI for the EKS zero-downtime demo frontend (static HTML served by nginx).
-# Build image -> push to ECR (tag = commit SHA) -> bump the image tag on the GitOps
-# manifest repo. ArgoCD deploys.
-#
-# Configure these as GitHub repository variables (Settings -> Secrets and variables ->
-# Actions -> Variables) — fallbacks are shown after the `||`:
-#   AWS_ACCOUNT_ID  AWS account id (no fallback — must be set)
-#   AWS_REGION      e.g. us-east-1
-#   ECR_REPO        ECR repository name
-#   OIDC_ROLE       IAM role name assumed via GitHub OIDC
-#   GITOPS_REPO     owner/name of the manifest repo
-#   GITOPS_PATH     path to the kustomize overlay inside that repo
-# And this repository secret:
-#   MANIFEST_REPO_WRITER_TOKEN  PAT with write access to the GitOps repo
+# GitOps CI for the superadmin frontend.
+# Build image -> push to the region ECR (tag = commit SHA) -> bump the image tag
+# on the matching branch of the koronik-eks-gitops manifest repo. ArgoCD deploys.
 on:
   push:
     branches: [eks_demo]
@@ -25,27 +14,29 @@ permissions:
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
-    env:
-      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
-      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
-      ECR_REPO: ${{ vars.ECR_REPO || 'zdt-demo-frontend' }}
-      OIDC_ROLE: ${{ vars.OIDC_ROLE || 'zdt-demo-gha-ecr' }}
-      GITOPS_REPO: ${{ vars.GITOPS_REPO }}
-      GITOPS_PATH: ${{ vars.GITOPS_PATH || 'apps/zdt-demo/overlays/demo' }}
-      GITOPS_BRANCH: eks_demo
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify required configuration
+      - name: Resolve environment (region / ECR repo / manifest branch)
+        id: env
         run: |
-          : "${AWS_ACCOUNT_ID:?Set the repo variable AWS_ACCOUNT_ID}"
-          : "${GITOPS_REPO:?Set the repo variable GITOPS_REPO (owner/name)}"
+          if [ "${GITHUB_REF_NAME}" = "eks_demo" ]; then
+            echo "region=ap-southeast-1"               >> $GITHUB_OUTPUT
+            echo "overlay=demo"                        >> $GITHUB_OUTPUT
+            echo "repo=frontend_eks_ecr_repo_demo"  >> $GITHUB_OUTPUT
+            echo "mbranch=eks_demo"                    >> $GITHUB_OUTPUT
+            echo "role=awscd-gha-ecr-demo" >> $GITHUB_OUTPUT
+            echo "api_url=${{ vars.NEXT_PUBLIC_API_BASE_URL_DEMO || 'https://api-eks-demo.koronik.ai/api/v1/' }}" >> $GITHUB_OUTPUT
+            echo "app_env=demo"                        >> $GITHUB_OUTPUT
+          else
+            echo "Unsupported branch: ${GITHUB_REF_NAME}"; exit 1
+          fi
 
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/${{ env.OIDC_ROLE }}
-          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: arn:aws:iam::579035389213:role/${{ steps.env.outputs.role }}
+          aws-region: ${{ steps.env.outputs.region }}
 
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
@@ -55,9 +46,18 @@ jobs:
 
       - name: Build & push image (tag = commit SHA)
         run: |
-          REG=${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com
-          IMAGE=$REG/${ECR_REPO}:${GITHUB_SHA}
-          docker build -t "$IMAGE" .
+          API_URL="${{ steps.env.outputs.api_url }}"
+          if [ -z "$API_URL" ]; then
+            echo "::error::No API base URL resolved for branch ${GITHUB_REF_NAME}. Fix the api_url default in the 'Resolve environment' step above, or set the repo variable NEXT_PUBLIC_API_BASE_URL_DEV / NEXT_PUBLIC_API_BASE_URL_PROD to override it."
+            exit 1
+          fi
+
+          REG=579035389213.dkr.ecr.${{ steps.env.outputs.region }}.amazonaws.com
+          IMAGE=$REG/${{ steps.env.outputs.repo }}:${GITHUB_SHA}
+          docker build \
+            --build-arg NEXT_PUBLIC_API_BASE_URL="$API_URL" \
+            --build-arg NEXT_PUBLIC_ENV="${{ steps.env.outputs.app_env }}" \
+            -t "$IMAGE" .
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> $GITHUB_ENV
 
@@ -71,12 +71,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.AWSCD_GITOPS_MANIFEST_WRITER_TOKEN }}
         run: |
-          git clone https://x-access-token:${GH_TOKEN}@github.com/${GITOPS_REPO}.git gitops
-          cd gitops
-          git checkout ${GITOPS_BRANCH}
-          cd ${GITOPS_PATH}
+          git clone https://x-access-token:${GH_TOKEN}@github.com/Graaho-Technologies/koronik-eks-gitops.git
+          cd koronik-eks-gitops
+          git checkout ${{ steps.env.outputs.mbranch }}
+          cd apps/frontend/overlays/${{ steps.env.outputs.overlay }}
           kustomize edit set image app="${IMAGE}"
           git config user.name  "arifhossen"
           git config user.email "arif.hossen@graaho.com"
-          git commit -am "zdt-demo -> ${GITHUB_SHA}" || echo "no changes"
+          git commit -am "frontend ${{ steps.env.outputs.overlay }} -> ${GITHUB_SHA}" || echo "no changes"
           git push
