@@ -1,8 +1,26 @@
 # AWS EKS Zero-Downtime Frontend
 
+> ### Zero-Downtime at Scale on AWS
+> **AI-Driven GitOps with ArgoCD and Amazon EKS**
+>
+> 🎤 **Speaker:** Arif Hossen
+> 📅 **AWS Community Day Bangladesh 2026** · 12 December · IUB, Dhaka
+>
+> This repository backs a live talk and demonstration — pushing a change here triggers a real canary rollout on Amazon EKS, on stage, with zero dropped requests.
+
 Static landing page for the **AWS Community Day 2026** talk — *"Zero-Downtime at Scale on AWS: AI-Driven GitOps with ArgoCD and Amazon EKS."*
 
 The app itself is deliberately tiny: a single `index.html` served by nginx. The interesting part is the delivery path. Every push to `eks_demo` builds a container, pushes it to Amazon ECR, and bumps the image tag in a separate GitOps manifest repo. ArgoCD then hands the new image to an **Argo Rollouts canary** that shifts traffic gradually and is gated by automated Prometheus analysis — so a bad build never takes 100% of traffic. The `Deployment Update Block: Vn` line on the page is the live proof: bump it, push, and watch the number change in the cluster without a single dropped request.
+
+## Reference repos
+
+The demo spans three repos:
+
+| Repo | Purpose |
+|---|---|
+| [aws-eks-zero-downtime-infra](https://github.com/arifhossen/aws-eks-zero-downtime-infra) | Infrastructure — the EKS cluster, networking, ECR, and IAM/OIDC. |
+| [aws-eks-zero-downtime-gitops](https://github.com/arifhossen/aws-eks-zero-downtime-gitops) | GitOps manifests — ArgoCD apps, the Argo Rollouts canary, and the monitoring stack. |
+| [aws-eks-zero-downtime-frontend](https://github.com/arifhossen/aws-eks-zero-downtime-frontend) | This repo — the frontend source and CI pipeline. |
 
 ## Contents
 
