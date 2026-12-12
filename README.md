@@ -1,31 +1,89 @@
-# EKS Zero-Downtime Frontend
+# AWS EKS Zero-Downtime Frontend
 
-Single-page live dashboard for the AWS Community Day talk. Plain HTML, CSS and vanilla JS with no build step and no CDN, so it works offline at the venue.
+Static landing page for the **AWS Community Day 2026** talk — *"Zero-Downtime at Scale on AWS: AI-Driven GitOps with ArgoCD and Amazon EKS."*
 
-The page calls the backend every 250 ms and shows which pod and version answered each request. During a rolling update you see traffic move from v1 to v2 while the **Failed** counter stays at 0.
+The app itself is deliberately tiny: a single `index.html` served by nginx. The interesting part is the delivery path. Every push to `eks_demo` builds a container, pushes it to Amazon ECR, and bumps the image tag in a separate GitOps manifest repo. ArgoCD then hands the new image to an **Argo Rollouts canary** that shifts traffic gradually and is gated by automated Prometheus analysis — so a bad build never takes 100% of traffic. The `Deployment Update Block: Vn` line on the page is the live proof: bump it, push, and watch the number change in the cluster without a single dropped request.
 
-## API contract
+## Contents
 
-`GET /api/info` must return JSON:
+| File | Purpose |
+|---|---|
+| `index.html` | The page. Plain HTML + inline CSS, no build step, no JS, no CDN. |
+| `Dockerfile` | Copies `index.html` into an nginx Alpine image. |
+| `.github/workflows/deploy.yml` | CI: build → push to ECR → bump GitOps manifest. |
 
-```json
-{ "version": "v1", "pod": "zdt-demo-7c9f8b6d4-abcde", "node": "ip-10-0-1-23...", "color": "#3b82f6" }
+## How deployment works
+
+```
+git push eks_demo
+      │
+      ▼
+GitHub Actions (deploy.yml)
+  1. Assume AWS role via OIDC (no stored keys)
+  2. docker build → push to ECR            (tag = commit SHA)
+  3. kustomize edit set image              (in the GitOps repo)
+      │
+      ▼
+aws-eks-zero-downtime-gitops  (manifest repo, branch: eks_demo)
+  apps/frontend/overlays/demo/kustomization.yaml  →  newTag bumped
+      │
+      ▼
+ArgoCD  (auto-sync)
+      │
+      ▼
+Argo Rollouts canary on Amazon EKS:
+  setWeight 50%  →  pause 90s + Prometheus analysis  →  setWeight 100%
+      │
+      ▼
+zero downtime  (bad build fails analysis and never reaches 100%)
 ```
 
-`color` is optional. If you leave it out, the first version seen is blue, the second green, and so on.
-Any non-2xx response, network error, or timeout over 2 s counts as a failure.
+This repo holds **source + CI only**. The Kubernetes manifests live in the GitOps repo
+[`aws-eks-zero-downtime-gitops`](https://github.com/arifhossen/aws-eks-zero-downtime-gitops) and are reconciled by ArgoCD — the CI here never talks to the cluster directly. The CI's single write to that repo is `kustomize edit set image` against `apps/frontend/overlays/demo/kustomization.yaml`.
 
-## Query parameters
+### What lives in the GitOps repo
 
-| Param | Default | Purpose |
-|---|---|---|
-| `?api=` | `/api/info` | Endpoint to poll |
-| `?interval=` | `250` | Milliseconds between requests |
-| `?demo` | off | Simulated cluster for rehearsal, no backend needed |
+- **App-of-apps** — a `root` ArgoCD Application recurses `argocd/demo/` and manages every other app (frontend, AWS Load Balancer Controller, metrics-server, and the monitoring stack).
+- **Frontend rollout** — `apps/frontend/` (base + `demo` overlay): an Argo Rollouts `Rollout` wrapping the Deployment, plus `Service`, ALB `Ingress`, `HPA`, `PodDisruptionBudget`, and `ConfigMap`.
+- **Canary analysis** — an `AnalysisTemplate` (`frontend-canary-health`) that queries Prometheus during the pause step: canary pods must be ready and report zero container restarts, or the rollout aborts.
+- **Observability** — kube-prometheus-stack, Loki, Promtail, Tempo, and Grafana dashboards, all deployed as ArgoCD apps.
 
-## Rehearse without a cluster
+### Environment mapping
 
-Open `index.html` straight from disk (`file://`) and demo mode turns on by itself. In demo mode:
+The `eks_demo` branch resolves to:
 
-- **🚀 Roll out v2**: simulates a rolling update (`maxSurge: 1`, `maxUnavailable: 0`).
-- **✓ Readiness + preStop / ✗ No probes**: switches between the safe and unsafe setups, so you can show the red failures and then the fix.
+| Setting | Value |
+|---|---|
+| AWS region | `ap-southeast-1` |
+| ECR repo | `frontend_eks_ecr_repo_demo` |
+| Kustomize overlay | `demo` |
+| Manifest branch | `eks_demo` |
+| OIDC role | `awscd-gha-ecr-demo` |
+
+### Required configuration
+
+- **Repository secret** `AWSCD_GITOPS_MANIFEST_WRITER_TOKEN` — a token with push access to the GitOps manifest repo.
+- **IAM OIDC role** `awscd-gha-ecr-demo` trusting GitHub Actions (ECR push permissions).
+
+## Run locally
+
+Open the file directly — no server needed:
+
+```bash
+open index.html        # macOS
+```
+
+Or build and run the exact container that ships to EKS:
+
+```bash
+docker build -t zdt-frontend .
+docker run --rm -p 8080:80 zdt-frontend
+# http://localhost:8080
+```
+
+## Making a change
+
+1. Edit `index.html` (e.g. bump the `Deployment Update Block: Vn` value).
+2. Commit and push to `eks_demo`.
+3. CI builds and pushes a new image, then bumps the tag in the GitOps overlay.
+4. ArgoCD syncs; Argo Rollouts shifts 50% of traffic, pauses 90s while Prometheus analysis checks the canary, then completes to 100% — the page updates live with no dropped requests.
